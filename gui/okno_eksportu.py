@@ -29,7 +29,9 @@ class OknoEksportu(OknoDialogowe):
         rodzaj, ident = rozbierz_iid(iid)
         self.lok_zakresu = ident if rodzaj == "L" else (
             egzemplarze.efektywna_lokalizacja(self.db, ident) if rodzaj == "E" else None)
-        self.zakres = tk.StringVar(value="wszystko")
+        self.egz_zakresu = ident if rodzaj == "E" else None
+        # zaznaczony egzemplarz — domyślnie eksport tylko jego (o to chodzi, gdy się go zaznacza)
+        self.zakres = tk.StringVar(value="egzemplarz" if self.egz_zakresu is not None else "wszystko")
         zapisane_tabele = (ustawienia.pobierz(self.db, "eksport_tabele") or ",".join(TABELE)).split(",")
         self.tabele = {k: tk.BooleanVar(value=k in zapisane_tabele) for k in TABELE}
         self.dostepne = eksport.dostepne_formaty()
@@ -45,6 +47,7 @@ class OknoEksportu(OknoDialogowe):
     def _opcje(self) -> Opcje:
         return Opcje(jezyk=self.jezyk.wartosc or jezyk_biezacy(),
                      lokalizacja_id=self.lok_zakresu if self.zakres.get() == "lokalizacja" else None,
+                     egzemplarz_id=self.egz_zakresu if self.zakres.get() == "egzemplarz" else None,
                      tabele=tuple(k for k, v in self.tabele.items() if v.get()),
                      prywatne=self.prywatne.get(), miniatury=self.miniatury.get())
 
@@ -57,6 +60,12 @@ class OknoEksportu(OknoDialogowe):
         zakres.pack(fill="x")
         ttk.Radiobutton(zakres, text=t("etykiety.zakres_wszystko"), value="wszystko",
                         variable=self.zakres, command=self._odswiez).pack(anchor="w")
+        if self.egz_zakresu is not None:
+            e = egzemplarze.pobierz(self.db, self.egz_zakresu)
+            czesci = len(egzemplarze.potomkowie(self.db, self.egz_zakresu))
+            ttk.Radiobutton(zakres, text=t("eksport.zakres_egzemplarz", nazwa=egzemplarze.nazwa_wyswietlana(e),
+                                           czesci=czesci), value="egzemplarz",
+                            variable=self.zakres, command=self._odswiez).pack(anchor="w")
         if self.lok_zakresu is not None:
             sciezka = lokalizacje.sciezki(self.db).get(self.lok_zakresu, "")
             ttk.Radiobutton(zakres, text=t("etykiety.zakres_lokalizacja", nazwa=sciezka), value="lokalizacja",
@@ -107,7 +116,8 @@ class OknoEksportu(OknoDialogowe):
                                                    folder=str(self.wynik[0].parent)))
             self._przycisk_folderu.pack(side="left")
         else:
-            liczba = len(egzemplarze_w_zakresie(self.db, self._opcje().lokalizacja_id))
+            opcje = self._opcje()
+            liczba = len(egzemplarze_w_zakresie(self.db, opcje.lokalizacja_id, opcje.egzemplarz_id))
             self._etykieta_wyniku.configure(text=t("eksport.w_zakresie", liczba=liczba))
 
     def _otworz_folder(self) -> None:
@@ -123,6 +133,9 @@ class OknoEksportu(OknoDialogowe):
         if baza is None:
             katalog = ustawienia.pobierz(self.db, "eksport_katalog", str(Path.home()))
             nazwa = f"{t('eksport.plik.bazowy', opcje.jezyk)}_{date.today().isoformat()}"
+            if opcje.egzemplarz_id is not None:      # np. „NOR-000270_2026-11-28”
+                kod = egzemplarze.pobierz(self.db, opcje.egzemplarz_id)["kod_inwentarzowy"]
+                nazwa = f"{kod or t('eksport.plik.bazowy', opcje.jezyk)}_{date.today().isoformat()}"
             baza = filedialog.asksaveasfilename(parent=self, title=t("eksport.eksportuj"),
                                                 initialdir=katalog, initialfile=nazwa)
             if not baza:

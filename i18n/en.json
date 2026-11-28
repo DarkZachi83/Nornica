@@ -221,6 +221,7 @@
   "eksport.wartosc": "Collection value",
   "eksport.wygenerowano": "generated {data}",
   "eksport.zakres": "Range",
+  "eksport.zakres_egzemplarz": "Only: {nazwa} (with mounted parts: {czesci})",
   "eksport.zapisano": "Saved {liczba} file(s) in: {folder}",
   "etykiety.brak_qrcode_krotko": "QR codes need the qrcode library",
   "etykiety.co": "What to print",

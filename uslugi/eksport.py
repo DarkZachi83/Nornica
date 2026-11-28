@@ -41,7 +41,11 @@ def eksportuj(db: sqlite3.Connection, baza: str | Path, formaty: list[str], opcj
     if "xls" in formaty:
         wynik.append(eksport_xls.zapisz(tabele, baza.with_suffix(".xls")))
     if "html" in formaty:
-        if opcje.lokalizacja_id is None:
+        if opcje.egzemplarz_id is not None:
+            from baza.repozytoria import egzemplarze
+            e = egzemplarze.pobierz(db, opcje.egzemplarz_id)
+            zakres = f"{e['kod_inwentarzowy'] or ''} {egzemplarze.nazwa_wyswietlana(e)}".strip()
+        elif opcje.lokalizacja_id is None:
             zakres = t("etykiety.zakres_wszystko", opcje.jezyk)
         else:
             from baza.repozytoria import lokalizacje
