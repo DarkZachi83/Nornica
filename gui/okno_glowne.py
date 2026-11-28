@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from tkinter import ttk
 
 from baza.repozytoria import egzemplarze, lokalizacje, ustawienia
-from gui import styl
+from gui import pilnowanie_menu, styl
 from gui.akcje_glowne import AkcjeGlowne
 from gui.menu_glowne import TRYB_KLUCZ, zbuduj_menu
 from gui.model_drzewa import TRYBY, rozbierz_iid, zbuduj_wezly
@@ -75,6 +75,7 @@ class OknoGlowne(AkcjeGlowne, SkanerGlowny, tk.Tk):
         self.geometry("1180x720")
         self.minsize(900, 560)
         self.protocol("WM_DELETE_WINDOW", self.destroy)
+        pilnowanie_menu.wlacz(self)        # Wayland: menu nie zwija się po kliknięciu obok
         # Skróty wiązane raz, na oknie, które nie jest niszczone
         self.bind("<Control-n>", lambda _e: self.nowy_egzemplarz())
         self.bind("<Control-q>", lambda _e: self.destroy())
