@@ -64,6 +64,20 @@ class TestDanych(Eksport):
         modele = dane.tabela_modeli(self.db, w_regale, self.opcje())
         self.assertEqual(["Atari"], [w[0] for w in modele.wiersze])
 
+    def test_zakres_jednego_egzemplarza_z_zamontowanymi(self):
+        """Zgłoszenie: z półki nie dało się wyeksportować samej płyty głównej."""
+        self.assertEqual([self.plyta, self.cpu], dane.egzemplarze_w_zakresie(self.db, None, self.plyta))
+        self.assertEqual([self.atari], dane.egzemplarze_w_zakresie(self.db, self.regal, self.atari))   # egz. ważniejszy
+        tabele = {t.kod: t for t in dane.zbierz(self.db, self.opcje(egzemplarz_id=self.plyta))}
+        self.assertEqual(2, len(tabele["egzemplarze"].wiersze))                 # płyta + procesor, bez Atari i PC
+        self.assertEqual([], tabele["modele"].wiersze)                          # bez modeli — nie cały katalog
+        self.assertEqual(["Regał A › Półka 2"], [w[1] for w in tabele["lokalizacje"].wiersze])   # tylko jej miejsce
+        self.assertEqual([], tabele["historia"].wiersze)
+        atari = {t.kod: t for t in dane.zbierz(self.db, self.opcje(egzemplarz_id=self.atari))}
+        self.assertEqual(["Atari"], [w[0] for w in atari["modele"].wiersze])
+        self.assertEqual(1, len(atari["historia"].wiersze))
+        self.assertEqual(1, dane.podsumowanie(self.db, self.opcje(egzemplarz_id=self.atari))["egzemplarze"])
+
     def test_lokalizacja_zamontowanej_czesci(self):
         tabela = dane.tabela_egzemplarzy(self.db, [self.cpu], self.opcje())
         kolumna = [k.naglowek for k in tabela.kolumny].index("Lokalizacja")
@@ -170,6 +184,14 @@ class TestFormatow(Eksport):
             (plik,) = self.eksportuj(["html"], tabele=("egzemplarze",))
         self.assertEqual(1, plik.read_text(encoding="utf-8").count('src="data:image/png;base64,'))
 
+    def test_html_jednego_egzemplarza(self):
+        from baza.repozytoria import egzemplarze
+        (plik,) = self.eksportuj(["html"], egzemplarz_id=self.atari)
+        tresc = plik.read_text(encoding="utf-8")
+        kod = egzemplarze.pobierz(self.db, self.atari)["kod_inwentarzowy"]
+        self.assertIn(kod, tresc)                                               # zakres w nagłówku raportu
+        self.assertNotIn("DOS 486", tresc)
+
     def test_wszystkie_formaty_naraz_i_rozszerzenie_w_nazwie(self):
         pliki = eksport.eksportuj(self.db, self.tmp / "zbior.xlsx", ["html", "xls", "xlsx"],
                                   self.opcje(tabele=("egzemplarze",)))
@@ -206,6 +228,24 @@ class TestOknaEksportu(TestPrzebudowy):
         self.assertIn(str(self.tmp), okno._etykieta_wyniku.cget("text"))
         from baza.repozytoria import ustawienia
         self.assertIn("csv", ustawienia.pobierz(self.db, "eksport_formaty"))
+
+    def test_zaznaczony_egzemplarz_domyslnie_sam(self):
+        self.okno.odswiez(zaznacz=f"E{self.pc}")
+        okno = self.okno.eksportuj()
+        self.assertEqual("egzemplarz", okno.zakres.get())
+        self.assertEqual(self.pc, okno._opcje().egzemplarz_id)
+        from i18n.tlumacz import t
+        self.assertEqual(t("eksport.w_zakresie", liczba=2), okno._etykieta_wyniku.cget("text"))   # PC + karta
+        okno.formaty["csv"].set(True)
+        nazwy = {p.name for p in okno.eksportuj(str(self.tmp / "pc"))}
+        self.assertTrue(any(n.startswith("pc_") and n.endswith(".csv") for n in nazwy))
+        okno.zakres.set("lokalizacja")                                         # nadal można wybrać półkę
+        okno._odswiez()
+        self.assertIsNone(okno._opcje().egzemplarz_id)
+        self.assertIsNotNone(okno._opcje().lokalizacja_id)
+        okno.zamknij()
+        self.okno.odswiez(zaznacz=f"L{self.polka}")
+        self.assertEqual("wszystko", self.okno.eksportuj().zakres.get())       # lokalizacja — jak dotąd
 
     def test_dane_prywatne_zawsze_wylaczone_na_starcie(self):
         okno = self.okno.eksportuj()

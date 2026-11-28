@@ -49,6 +49,7 @@ class Tabela:
 class Opcje:
     jezyk: str = "en"
     lokalizacja_id: int | None = None          # None = cała kolekcja
+    egzemplarz_id: int | None = None           # jeden egzemplarz z zamontowanymi częściami (ma pierwszeństwo)
     tabele: tuple[str, ...] = ("egzemplarze", "modele", "lokalizacje", "historia")
     prywatne: bool = False
     miniatury: bool = True
@@ -63,9 +64,12 @@ def lokalizacje_w_zakresie(db: sqlite3.Connection, lok_id: int | None) -> list[i
     return [lok_id, *lokalizacje.potomkowie(db, lok_id)]
 
 
-def egzemplarze_w_zakresie(db: sqlite3.Connection, lok_id: int | None) -> list[int]:
+def egzemplarze_w_zakresie(db: sqlite3.Connection, lok_id: int | None, egz_id: int | None = None) -> list[int]:
     """Cała kolekcja albo wszystko w lokalizacji z podlokalizacjami — razem
-    z częściami zamontowanymi w środku (efektywna lokalizacja)."""
+    z częściami zamontowanymi w środku (efektywna lokalizacja). Z egz_id:
+    ten egzemplarz i części w nim zamontowane (np. płyta główna z procesorem)."""
+    if egz_id is not None:
+        return [egz_id, *sorted(egzemplarze.potomkowie(db, egz_id))]
     if lok_id is None:
         return [w[0] for w in db.execute("SELECT id FROM egzemplarz")]
     lokacje = lokalizacje_w_zakresie(db, lok_id)
@@ -209,7 +213,9 @@ def tabela_modeli(db: sqlite3.Connection, identyfikatory_egz: list[int] | None, 
     return tabela
 
 
-def tabela_lokalizacji(db: sqlite3.Connection, lok_id: int | None, o: Opcje) -> Tabela:
+def tabela_lokalizacji(db: sqlite3.Connection, lok_id: int | None, o: Opcje,
+                       tylko: list[int] | None = None) -> Tabela:
+    """tylko: konkretne lokalizacje (zakres jednego egzemplarza — jego miejsce)."""
     j = o.jezyk
     tabela = Tabela("lokalizacje", t("eksport.tabela.lokalizacje", j), t("eksport.plik.lokalizacje", j), [
         Kolumna(t("pole.kod_etykiety", j), szerokosc=11), Kolumna(t("eksport.kolumna.sciezka", j), szerokosc=40),
@@ -218,7 +224,8 @@ def tabela_lokalizacji(db: sqlite3.Connection, lok_id: int | None, o: Opcje) -> 
     sciezki = lokalizacje.sciezki(db)
     liczby = dict(db.execute("SELECT lokalizacja_id, COUNT(*) FROM egzemplarz "
                              "WHERE lokalizacja_id IS NOT NULL GROUP BY lokalizacja_id"))
-    for l_id in sorted(lokalizacje_w_zakresie(db, lok_id), key=lambda i: klucz_sortowania(sciezki.get(i, ""))):
+    zakres = tylko if tylko is not None else lokalizacje_w_zakresie(db, lok_id)
+    for l_id in sorted(zakres, key=lambda i: klucz_sortowania(sciezki.get(i, ""))):
         l = lokalizacje.pobierz(db, l_id)
         liczba = liczby.get(l_id, 0)
         tabela.wiersze.append([l["kod_etykiety"] or "", sciezki.get(l_id, l["nazwa"]),
@@ -249,11 +256,13 @@ def tabela_historii(db: sqlite3.Connection, identyfikatory_egz: list[int], o: Op
 
 
 def zbierz(db: sqlite3.Connection, o: Opcje) -> list[Tabela]:
-    egz = egzemplarze_w_zakresie(db, o.lokalizacja_id)
+    egz = egzemplarze_w_zakresie(db, o.lokalizacja_id, o.egzemplarz_id)
+    miejsce = egzemplarze.efektywna_lokalizacja(db, o.egzemplarz_id) if o.egzemplarz_id is not None else None
     budowniczy = {
         "egzemplarze": lambda: tabela_egzemplarzy(db, egz, o),
-        "modele": lambda: tabela_modeli(db, None if o.lokalizacja_id is None else egz, o),
-        "lokalizacje": lambda: tabela_lokalizacji(db, o.lokalizacja_id, o),
+        "modele": lambda: tabela_modeli(db, None if o.lokalizacja_id is None and o.egzemplarz_id is None else egz, o),
+        "lokalizacje": lambda: tabela_lokalizacji(
+            db, o.lokalizacja_id, o, None if o.egzemplarz_id is None else [m for m in (miejsce,) if m is not None]),
         "historia": lambda: tabela_historii(db, egz, o),
     }
     return [budowniczy[kod]() for kod in budowniczy if kod in o.tabele]
@@ -262,7 +271,7 @@ def zbierz(db: sqlite3.Connection, o: Opcje) -> list[Tabela]:
 def podsumowanie(db: sqlite3.Connection, o: Opcje) -> dict:
     """Liczby do nagłówka raportu HTML: egzemplarze wg statusu i kategorii,
     wartość kolekcji wg walut (tylko z danymi prywatnymi)."""
-    egz = set(egzemplarze_w_zakresie(db, o.lokalizacja_id))
+    egz = set(egzemplarze_w_zakresie(db, o.lokalizacja_id, o.egzemplarz_id))
     wiersze = [e for e in egzemplarze.lista(db) if e["id"] in egz]
     wynik = {"egzemplarze": len(wiersze), "wygenerowano": datetime.now().strftime("%Y-%m-%d %H:%M"),
              "statusy": {}, "kategorie": {}, "wartosc": {}}

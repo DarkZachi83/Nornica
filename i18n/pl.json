@@ -221,6 +221,7 @@
   "eksport.wartosc": "Wartość kolekcji",
   "eksport.wygenerowano": "wygenerowano {data}",
   "eksport.zakres": "Zakres",
+  "eksport.zakres_egzemplarz": "Tylko: {nazwa} (z zamontowanymi częściami: {czesci})",
   "eksport.zapisano": "Zapisano pliki ({liczba}) w: {folder}",
   "etykiety.brak_qrcode_krotko": "Kody QR wymagają biblioteki qrcode",
   "etykiety.co": "Co drukować",
