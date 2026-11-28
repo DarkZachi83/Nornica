@@ -47,6 +47,7 @@
   "aplikacja.opis": "Katalog kolekcji sprzętu retro",
   "asystent.adres_searxng": "Adres SearXNG",
   "asystent.bez_cytatu": "(model nie podał cytatu)",
+  "asystent.bez_numeru": "brak numeru części — sprawdź źródło",
   "asystent.bez_zrodla": "(model nie wskazał źródła)",
   "asystent.blad_adres_ollamy": "Adres Ollamy musi wskazywać ten komputer (127.0.0.1 albo localhost), a jest: {adres}",
   "asystent.blad_klucza": "Ollama odrzuciła klucz API ({opis}). Sprawdź klucz w ustawieniach asystenta.",

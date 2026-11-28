@@ -31,6 +31,7 @@ ZNAKOW_ZE_STRONY = 4000           # 3 strony × 4000 znaków ≈ 3–4 tys. toke
 MAKS_CYTAT = 300
 PRODUCENT, NAZWA = "model.producent", "model.nazwa"     # pola ogólne modelu (kropka: nie koliduje z kodami pól)
 PELNE, PODOBNE, BRAK = "pelne", "podobne", "brak"         # dopasowanie źródła do oznaczeń przedmiotu
+BEZ_NUMERU = "bez_numeru"        # przedmiot bez numeru części — nie da się sprawdzić, czy strona o nim mówi
 INNA_NAZWA = "inna_nazwa"        # nazwa ze źródła nie zawiera żadnego oznaczenia przedmiotu
 
 JEZYKI_ODPOWIEDZI = {"pl": "Polish", "en": "English"}
@@ -109,11 +110,14 @@ def numery(*teksty: str) -> list[str]:
 def dopasowanie(zrodlo: Strona | None, oznaczenia: list[str]) -> tuple[str, str]:
     """Czy strona mówi o TYM przedmiocie: PELNE — wymienia któreś z oznaczeń;
     PODOBNE — tylko oznaczenie z tym samym początkiem (np. „GR400D64L3/512” zamiast
-    „…/512DC”: inny wariant albo cała rodzina w karcie katalogowej); BRAK — żadnego.
-    Krótkie oznaczenia (poniżej 5 znaków) nie są brane pod uwagę."""
+    „…/512DC”: inny wariant albo cała rodzina w karcie katalogowej); BRAK — żadnego;
+    BEZ_NUMERU — przedmiot nie ma numeru części (sam opis), więc nie ma czego szukać
+    na stronie. Krótkie oznaczenia (poniżej 5 znaków) nie są brane pod uwagę."""
     oznaczenia = [o for o in oznaczenia if len(o) >= 5]
-    if not oznaczenia or zrodlo is None:
+    if zrodlo is None:
         return PELNE, ""
+    if not oznaczenia:
+        return BEZ_NUMERU, ""
     tekst = _normalizuj(zrodlo.tekst)
     if any(_normalizuj(o) in tekst for o in oznaczenia):
         return PELNE, ""
@@ -132,14 +136,30 @@ def dopasowanie(zrodlo: Strona | None, oznaczenia: list[str]) -> tuple[str, str]
 def zapytanie(producent: str = "", nazwa: str = "", oznaczenia: str = "") -> str:
     """„Samsung KMM5321200AW-6 KM44C1000AJ-6 datasheet” — z pierwszej linii oznaczeń
     tylko numery części (słowa z cyfrą), bez dopisków w nawiasach i bez powtórzeń.
-    Słowo „datasheet” kieruje do kart katalogowych."""
+    Słowo „datasheet” kieruje do kart katalogowych.
+
+    Bez numeru części, producenta i nazwy („Panasonic / Matsushita 32 MB EDO”)
+    szukamy samym opisem — i bez „datasheet”: karty katalogowej bez numeru
+    i tak nie da się trafić, a opis znajdzie choćby aukcje i fora."""
+    numery_ = numery(oznaczenia)
+    czesci = [producent, nazwa, " ".join(numery_)]
+    if not numery_ and not (producent or "").strip() and not (nazwa or "").strip():
+        czesci.append(_pierwsza_linia(oznaczenia))
     slowa: list[str] = []
-    for czesc in (producent, nazwa, " ".join(numery(oznaczenia))):
+    for czesc in czesci:
         for slowo in (czesc or "").split():
-            if slowo.casefold() not in {s.casefold() for s in slowa}:
+            slowo = slowo.strip(",;:")
+            if re.search(r"\w", slowo) and slowo.casefold() not in {s.casefold() for s in slowa}:
                 slowa.append(slowo)
     tekst = " ".join(slowa)[:120].strip()
-    return f"{tekst} datasheet" if tekst else ""
+    if not tekst:
+        return ""
+    return f"{tekst} datasheet" if numery(tekst) else tekst
+
+
+def _pierwsza_linia(tekst: str) -> str:
+    tekst = (tekst or "").strip()
+    return re.sub(r"\([^)]*\)", " ", tekst.splitlines()[0] if tekst else "")
 
 
 # ------------------------------------------------------------- polecenie dla modelu

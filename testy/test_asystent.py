@@ -298,7 +298,10 @@ class TestPropozycji(unittest.TestCase):
                          propozycje.zapytanie("Samsung", "KMM5321200AW-6", "KM44C4100CK-6 (8 kości)\nSEC 9512"))
         self.assertEqual("TC514400AJ-70 M514400B-60 datasheet",
                          propozycje.zapytanie("", "", "Toshiba TC514400AJ-70, OKI M514400B-60"))
-        self.assertEqual("OKI datasheet", propozycje.zapytanie("OKI", "oki", ""))
+        self.assertEqual("OKI", propozycje.zapytanie("OKI", "oki", ""))         # bez numeru — bez „datasheet”
+        self.assertEqual("Panasonic Matsushita 32 MB EDO",
+                         propozycje.zapytanie("", "", "Panasonic / Matsushita 32 MB EDO"))   # sam opis
+        self.assertEqual("", propozycje.zapytanie("", "", "  /  "))
         self.assertEqual("", propozycje.zapytanie())
 
     def test_konwersja_wartosci(self):
@@ -345,8 +348,9 @@ class TestPropozycji(unittest.TestCase):
         rodzina = Strona("t", "u", "Samsung KM44C4100C-6 Fast Page Mode")
         self.assertEqual((propozycje.PODOBNE, "KM44C4100C-6"), dopasuj(rodzina, ["KM44C4100CK-6"]))
         self.assertEqual((propozycje.BRAK, ""), dopasuj(Strona("t", "u", "Hyundai HY57V64"), ["KM44C4100CK-6"]))
-        self.assertEqual((propozycje.PELNE, ""), dopasuj(goodram, []))            # nic do sprawdzenia
-        self.assertEqual((propozycje.PELNE, ""), dopasuj(goodram, ["512"]))       # za krótkie
+        self.assertEqual((propozycje.BEZ_NUMERU, ""), dopasuj(goodram, []))       # nie ma czego szukać
+        self.assertEqual((propozycje.BEZ_NUMERU, ""), dopasuj(goodram, ["512"]))  # za krótkie
+        self.assertEqual((propozycje.PELNE, ""), dopasuj(None, []))               # wartość bez źródła
         self.assertEqual((propozycje.PELNE, ""), dopasuj(Strona("t", "u", "km44c4100ck–6"), ["KM44C4100CK-6"]))
 
     def test_wycinek_zaczyna_sie_przy_przedmiocie(self):
