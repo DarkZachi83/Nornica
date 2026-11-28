@@ -47,6 +47,7 @@
   "aplikacja.opis": "Retro computer collection catalogue",
   "asystent.adres_searxng": "SearXNG address",
   "asystent.bez_cytatu": "(the model gave no quote)",
+  "asystent.bez_numeru": "no part number — check the source",
   "asystent.bez_zrodla": "(the model gave no source)",
   "asystent.blad_adres_ollamy": "The Ollama address must point to this computer (127.0.0.1 or localhost), but it is: {adres}",
   "asystent.blad_klucza": "Ollama rejected the API key ({opis}). Check the key in the assistant settings.",

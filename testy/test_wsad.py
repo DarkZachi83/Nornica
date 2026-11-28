@@ -36,6 +36,34 @@ class TestLinii(BazaTestowa):
             "", "", "Moduł Ram z kością pamięci Hynix HY5DU56822BT-D43 32M × 8-bit łączna pamięć 256 MB"))
         self.assertEqual(["TC5118165BJ-60"], propozycje.numery("TC5118165BJ-60 1Mx16 4Mx4 x16 16-bit"))
 
+    def test_opis_bez_numeru_czesci(self):
+        """„Panasonic / Matsushita 32 MB EDO”: szukamy opisem, ale nic nie jest zaznaczane —
+        bez numeru nie da się sprawdzić, czy strona mówi o tej kości."""
+        from asystent.propozycje import BEZ_NUMERU
+        from gui.asystent_wspolne import domyslnie_zaznaczona, ocena
+
+        class Szukarka:
+            def szukaj(s, q, ile):
+                s.q = q
+                return [Strona("Aukcja", "https://a.example/1", "")]
+
+            def pobierz(s, strona):
+                return Strona(strona.tytul, strona.adres, "Panasonic 32MB EDO SIMM 72 pin 60ns", True)
+
+        class Model:
+            def czat(s, model, wiadomosci, schemat, anuluj):
+                return {"pola": {"technologia": {"wartosc": "EDO", "zrodlo": 1, "cytat": "32MB EDO"}}}
+
+        szukarka = Szukarka()
+        szablon = slowniki.szablon(self.db, slowniki.kategoria_po_kodzie(self.db, "pamieci_ram")["id"])
+        wynik = Asystent(Model(), szukarka, "m").zaproponuj(szablon, {"oznaczenia": "Panasonic / Matsushita 32 MB EDO"})
+        self.assertEqual("Panasonic Matsushita 32 MB EDO", szukarka.q)
+        w = wynik.wartosc("technologia")
+        self.assertEqual(("EDO", True, BEZ_NUMERU), (w.wartosc, w.potwierdzona, w.dopasowanie))
+        from i18n.tlumacz import t
+        self.assertEqual(t("asystent.bez_numeru"), ocena(w)[0])
+        self.assertFalse(domyslnie_zaznaczona(w))
+
     def test_nazwa_innego_produktu_na_tych_samych_kosciach(self):
         """Strona o module Kingstona wymienia kości Hynixa — ale nazwa KVR… nie jest nazwą przedmiotu."""
         from asystent.propozycje import INNA_NAZWA, PELNE
